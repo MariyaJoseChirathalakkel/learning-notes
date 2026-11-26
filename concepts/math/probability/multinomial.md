@@ -57,3 +57,8 @@ P(X_1 = x_1, X_2 = x_2, \dots, X_k = x_k) = \frac{\binom{K_1}{x_1}\binom{K_2}{x_
 
 * **Key difference:** Instead of multiplying fixed probabilities $p_1^{x_1} \cdots p_k^{x_k}$, this formula counts combinations from shrinking category sizes $K_1, \dots, K_k$ divided by all ways to choose $n$ items from $N$.
 * **Approximation rule:** When the total pool $N$ is very large compared to the sample size $n$ (typically $n \le 0.05 N$), probabilities barely change between draws, and the multinomial equation closely approximates sampling without replacement.
+
+
+
+reference: https://www.youtube.com/watch?v=syVW7DgvUaY
+
