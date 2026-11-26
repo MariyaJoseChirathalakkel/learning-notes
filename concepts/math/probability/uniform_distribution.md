@@ -35,3 +35,9 @@ E(X) = \sum_{x} x \, P(X = x)
 * The expected value $E(X)$ can give little practical insight—for instance, the average of outcomes may not even be a valid outcome itself (such as $3.5$ on a six-sided die).
 * Mean and variance can feel unintuitive on their own when every outcome is flatly spread across the range rather than clustered around a central peak.
 
+
+
+## Reference 
+
+1. https://www.youtube.com/watch?v=Uks98M-dxqM
+2. https://www.youtube.com/watch?v=3C9mpj-NYgo
