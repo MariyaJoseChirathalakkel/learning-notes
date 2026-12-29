@@ -17,17 +17,17 @@ A **Convolutional Neural Network (CNN)** is a neural network built to process gr
 
 ## 2. Core Layer Mechanics
 
-### Convolutional Layer (`CONV`) 
+### 1. Convolutional Layer (`CONV`)
 1. Takes an input volume of shape `(H, W, C_in)`.
 2. Slides `C_out` filters across `(H, W)`. Each filter spans all `C_in` input channels.
 3. Outputs `(H_out, W_out, C_out)`.
 
-### Padding & Stride 
+#### Key Hyperparameters (Not Standalone Layers): Padding & Stride
+Padding (`P`) and stride (`S`) are **configuration settings (hyperparameters)** inside `CONV` or `POOL` layers, not standalone layers:
 * **Padding (`P`):** Zero border around `(H, W)` to control output size and keep edge information.
 * **Stride (`S`):** Step size between filter placements.
 
 $$\text{Out} = \left\lfloor \frac{\text{In} - F + 2P}{S} \right\rfloor + 1$$
-
 
 * **In** (Input size): The height or width of the input grid (for example, `32` for a `32 × 32` CIFAR-10 image).
 * **F** (Filter / Kernel size): The height or width of the sliding filter (for example, `3` for a `3 × 3` filter).
@@ -35,16 +35,21 @@ $$\text{Out} = \left\lfloor \frac{\text{In} - F + 2P}{S} \right\rfloor + 1$$
 * **S** (Stride): How many pixels the filter jumps from one position to the next (for example, `S = 1` moves one pixel at a time).
 * **`+ 1`**: Counts the starting filter placement itself before adding the remaining shifts.
 
-#### Quick Example
-For `In = 32`, `F = 3`, `P = 1`, `S = 1`:
+**Quick Example:** For `In = 32`, `F = 3`, `P = 1`, `S = 1`:
 
 `Out = floor((32 - 3 + 2 * 1) / 1) + 1 = floor(31) + 1 = 32`
 
+### 2. Normalization Layer (`BatchNorm` / `GroupNorm` / `LayerNorm`)
+* Rescales and recenters activations so numbers flowing through the network stay in a healthy, consistent range, stabilizing training and helping deeper CNNs converge faster.
+* Typically placed right after `CONV` and before `ReLU` (`CONV -> BatchNorm -> ReLU`).
+* **Output shape:** Unchanged — keeps `(H, W, C)` identical.
+* **Learnable parameters:** In `BatchNorm`, adds `2` parameters per channel (`γ` scale and `β` shift), e.g., `16 × 2 = 32` parameters for a `16`-channel layer.
+* **Note:** Omitted from the Section 4 walkthrough table below to keep the beginner shape and parameter-count math simple.
 
-### Pooling Layer (`POOL`) 
+### 3. Pooling Layer (`POOL`)
 * **Max Pooling** (typically `2 × 2`, `S = 2`) keeps the maximum value in each window, reducing `H` and `W` while keeping `C` unchanged.
 
-### Fully Connected Layer (`FC`) 
+### 4. Fully Connected Layer (`FC`)
 * Flattens the final 3D feature volume into a 1D vector and computes linear scores (`logits`) for each target class.
 
 ---
@@ -75,15 +80,15 @@ In a CNN, **parameters** (weights and biases) are learned automatically during t
 ## 4. End-to-End CIFAR-10 Forward Pass (Truck)
 
 ```text
-(32,32,3) --[CONV1 3x3, P=1, S=1, 16ch + ReLU]--> (32,32,16)
-          --[MaxPool 2x2, S=2]------------------> (16,16,16)
-          --[CONV2 3x3, P=1, S=1, 32ch + ReLU]--> (16,16,32)
-          --[MaxPool 2x2, S=2]------------------> (8,8,32)
-          --[Flatten]---------------------------> (2048,)
-          --[FC 2048->10 + Softmax]-------------> (10,)
+(32,32,3) --[CONV1 3x3, P=1, S=1, 16ch]--> [BatchNorm1] --> [ReLU] --> (32,32,16)
+          --[MaxPool 2x2, S=2]------------------------------------------> (16,16,16)
+          --[CONV2 3x3, P=1, S=1, 32ch]--> [BatchNorm2] --> [ReLU] --> (16,16,32)
+          --[MaxPool 2x2, S=2]------------------------------------------> (8,8,32)
+          --[Flatten]---------------------------------------------------> (2048,)
+          --[FC 2048->10 + Softmax]-------------------------------------> (10,)
 ```
 
-### Filter Bank & Output Volume in `CONV1` 
+### Filter Bank & Output Volume in `CONV1`
 
 In `CONV1`, the output depth (`16`) is a **design choice (hyperparameter)** set when defining the layer—meaning we choose to run **16 separate filters** in parallel over the input image.
 
@@ -91,15 +96,18 @@ In `CONV1`, the output depth (`16`) is a **design choice (hyperparameter)** set 
 * **16 filters** each learn a different visual pattern (for example, vertical edges, horizontal edges, or color boundaries), producing **16** separate feature maps of shape `(32, 32)`.
 * Stacking those 16 feature maps along the channel axis gives the resulting volume **`(32, 32, 16)`**.
 
-| Layer | Shape Formula Check | Output Shape | Parameter Count (Weights + Bias) |
+| Layer | Shape Formula Check | Output Shape | Parameter Count (Weights + Bias / Scale + Shift) |
 | :--- | :--- | :--- | :--- |
-| Input | CIFAR-10 RGB  | `(32, 32, 3)` | `0` |
-| `CONV1 + ReLU` | `(32 - 3 + 2)/1 + 1 = 32` | `(32, 32, 16)` | `(3×3×3 + 1) × 16 = 448` |
+| Input | CIFAR-10 RGB | `(32, 32, 3)` | `0` |
+| `CONV1` | `(32 - 3 + 2)/1 + 1 = 32` | `(32, 32, 16)` | `(3×3×3 + 1) × 16 = 448` |
+| `BatchNorm1 + ReLU` | Unchanged | `(32, 32, 16)` | `2 × 16 = 32` *(ReLU: 0)* |
 | `POOL1` | `(32 - 2)/2 + 1 = 16` | `(16, 16, 16)` | `0` |
-| `CONV2 + ReLU` | `(16 - 3 + 2)/1 + 1 = 16` | `(16, 16, 32)` | `(3×3×16 + 1) × 32 = 4,640` |
+| `CONV2` | `(16 - 3 + 2)/1 + 1 = 16` | `(16, 16, 32)` | `(3×3×16 + 1) × 32 = 4,640` |
+| `BatchNorm2 + ReLU` | Unchanged | `(16, 16, 32)` | `2 × 32 = 64` *(ReLU: 0)* |
 | `POOL2` | `(16 - 2)/2 + 1 = 8` | `(8, 8, 32)` | `0` |
 | `Flatten` | `8 × 8 × 32` | `(2048,)` | `0` |
 | `FC + Softmax` | `2048 → 10` | `(10,)` | `2048 × 10 + 10 = 20,490` |
+
 
 ### Final Output Vector (Example)
 
