@@ -121,7 +121,7 @@ In `CONV1`, the output depth (`16`) is a **design choice (hyperparameter)** set 
 
 ### Final Output Vector (Example)
 
-![Basic CNN Architecture](/Users/mariyajose/Documents/portfolio_building/learning-notes/assets/cnn-architecture.jpeg)
+![Basic CNN Architecture](https://raw.githubusercontent.com/MariyaJoseChirathalakkel/learning-notes/main/assets/cnn-architecture.jpeg)
 
 * `truck`: **0.84** (predicted class)
 * `automobile`: **0.11**
