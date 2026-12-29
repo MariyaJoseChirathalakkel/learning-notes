@@ -6,23 +6,23 @@ A **Convolutional Neural Network (CNN)** is a neural network built to process gr
 
 ## 1. Essential Terms (Beginner Background Unless Marked)
 
-* **Pixel & Channel [Beginner Background, Ref 3]:** Numbers representing brightness at a grid position. RGB has 3 channels (Red, Green, Blue).
-* **Tensor [Beginner Background, Ref 2]:** Multi-dimensional array. A CIFAR-10 image has shape `(32, 32, 3)` (height, width, channels).
-* **Dot Product [Beginner Background]:** Element-wise multiplication followed by summation: `sum(a_i * b_i)`.
-* **Kernel / Filter [Ref 1, Ref 2]:** A small weight tensor (e.g., `3 × 3 × C_in`) that computes one feature map.
-* **ReLU [Beginner Background, Ref 1]:** `ReLU(x) = max(0, x)` — removes negative activations to introduce non-linearity.
-* **Softmax & Cross-Entropy [Beginner Background]:** Softmax maps raw class logits to probabilities summing to `1`; cross-entropy penalizes low probability on the true class.
+* **Pixel & Channel:** Numbers representing brightness at a grid position. RGB has 3 channels (Red, Green, Blue).
+* **Tensor:** Multi-dimensional array. A CIFAR-10 image has shape `(32, 32, 3)` (height, width, channels).
+* **Dot Product:** Element-wise multiplication followed by summation: `sum(a_i * b_i)`.
+* **Kernel / Filter:** A small weight tensor (e.g., `3 × 3 × C_in`) that computes one feature map.
+* **ReLU:** `ReLU(x) = max(0, x)` — removes negative activations to introduce non-linearity.
+* **Softmax & Cross-Entropy:** Softmax maps raw class logits to probabilities summing to `1`; cross-entropy penalizes low probability on the true class.
 
 ---
 
 ## 2. Core Layer Mechanics
 
-### Convolutional Layer (`CONV`) `[Ref 1, Ref 2]`
+### Convolutional Layer (`CONV`) 
 1. Takes an input volume of shape `(H, W, C_in)`.
 2. Slides `C_out` filters across `(H, W)`. Each filter spans all `C_in` input channels.
 3. Outputs `(H_out, W_out, C_out)`.
 
-### Padding & Stride `[Ref 2]`
+### Padding & Stride 
 * **Padding (`P`):** Zero border around `(H, W)` to control output size and keep edge information.
 * **Stride (`S`):** Step size between filter placements.
 
@@ -41,17 +41,17 @@ For `In = 32`, `F = 3`, `P = 1`, `S = 1`:
 `Out = floor((32 - 3 + 2 * 1) / 1) + 1 = floor(31) + 1 = 32`
 
 
-### Pooling Layer (`POOL`) `[Ref 1]`
+### Pooling Layer (`POOL`) 
 * **Max Pooling** (typically `2 × 2`, `S = 2`) keeps the maximum value in each window, reducing `H` and `W` while keeping `C` unchanged.
 
-### Fully Connected Layer (`FC`) `[Ref 1]`
+### Fully Connected Layer (`FC`) 
 * Flattens the final 3D feature volume into a 1D vector and computes linear scores (`logits`) for each target class.
 
 ---
 
 ## 3. How to Choose CNN Hyperparameters (And Their Typical Values)
 
-In a CNN, **parameters** (weights and biases) are learned automatically during training. **Hyperparameters** are the design choices you pick before training starts. Below are the standard starting values and rules of thumb used in practice `[Ref 1, Ref 2]`:
+In a CNN, **parameters** (weights and biases) are learned automatically during training. **Hyperparameters** are the design choices you pick before training starts. Below are the standard starting values and rules of thumb used in practice :
 
 | Hyperparameter | Common Starting Values | How to Choose It / Why |
 | :--- | :--- | :--- |
@@ -70,7 +70,48 @@ In a CNN, **parameters** (weights and biases) are learned automatically during t
 3. Flatten the output and connect it to a small `FC` layer matching your number of classes (`10` for CIFAR-10).
 4. Adjust **learning rate** first if training fails to converge, then adjust **number of filters / layers** if the model is underfitting or overfitting.
 
-## 4. Concrete Filter Calculation
+
+
+## 4. End-to-End CIFAR-10 Forward Pass (Truck)
+
+```text
+(32,32,3) --[CONV1 3x3, P=1, S=1, 16ch + ReLU]--> (32,32,16)
+          --[MaxPool 2x2, S=2]------------------> (16,16,16)
+          --[CONV2 3x3, P=1, S=1, 32ch + ReLU]--> (16,16,32)
+          --[MaxPool 2x2, S=2]------------------> (8,8,32)
+          --[Flatten]---------------------------> (2048,)
+          --[FC 2048->10 + Softmax]-------------> (10,)
+```
+
+### Filter Bank & Output Volume in `CONV1` 
+
+In `CONV1`, the output depth (`16`) is a **design choice (hyperparameter)** set when defining the layer—meaning we choose to run **16 separate filters** in parallel over the input image.
+
+* **1 filter** has shape `(3, 3, 3)` so it spans all 3 RGB input channels at once. Sliding it across the `(32, 32, 3)` truck image produces **1** feature map of shape `(32, 32)`.
+* **16 filters** each learn a different visual pattern (for example, vertical edges, horizontal edges, or color boundaries), producing **16** separate feature maps of shape `(32, 32)`.
+* Stacking those 16 feature maps along the channel axis gives the resulting volume **`(32, 32, 16)`**.
+
+| Layer | Shape Formula Check | Output Shape | Parameter Count (Weights + Bias) |
+| :--- | :--- | :--- | :--- |
+| Input | CIFAR-10 RGB  | `(32, 32, 3)` | `0` |
+| `CONV1 + ReLU` | `(32 - 3 + 2)/1 + 1 = 32` | `(32, 32, 16)` | `(3×3×3 + 1) × 16 = 448` |
+| `POOL1` | `(32 - 2)/2 + 1 = 16` | `(16, 16, 16)` | `0` |
+| `CONV2 + ReLU` | `(16 - 3 + 2)/1 + 1 = 16` | `(16, 16, 32)` | `(3×3×16 + 1) × 32 = 4,640` |
+| `POOL2` | `(16 - 2)/2 + 1 = 8` | `(8, 8, 32)` | `0` |
+| `Flatten` | `8 × 8 × 32` | `(2048,)` | `0` |
+| `FC + Softmax` | `2048 → 10` | `(10,)` | `2048 × 10 + 10 = 20,490` |
+
+### Final Output Vector (Example)
+
+![Basic CNN Architecture](https://raw.githubusercontent.com/MariyaJoseChirathalakkel/learning-notes/main/assets/cnn-architecture.jpeg)
+
+* `truck`: **0.84** (predicted class)
+* `automobile`: **0.11**
+* `ship`: **0.02**
+* Remaining 7 classes (`airplane, bird, cat, deer, dog, frog, horse`): **0.03** combined
+
+
+#### Note : Concrete Convolution Math Dot Product
 
 
 Input patch (`4 × 4`, 1 channel) with `3 × 3` filter, `P = 0`, `S = 1`:
@@ -90,46 +131,6 @@ Input (4x4)            Filter (3x3)           Output (2x2)
 
 
 
-## 5. End-to-End CIFAR-10 Forward Pass (Truck)
-
-```text
-(32,32,3) --[CONV1 3x3, P=1, S=1, 16ch + ReLU]--> (32,32,16)
-          --[MaxPool 2x2, S=2]------------------> (16,16,16)
-          --[CONV2 3x3, P=1, S=1, 32ch + ReLU]--> (16,16,32)
-          --[MaxPool 2x2, S=2]------------------> (8,8,32)
-          --[Flatten]---------------------------> (2048,)
-          --[FC 2048->10 + Softmax]-------------> (10,)
-```
-
-### Filter Bank & Output Volume in `CONV1` `[Ref 1, Ref 2]`
-
-In `CONV1`, the output depth (`16`) is a **design choice (hyperparameter)** set when defining the layer—meaning we choose to run **16 separate filters** in parallel over the input image.
-
-* **1 filter** has shape `(3, 3, 3)` so it spans all 3 RGB input channels at once. Sliding it across the `(32, 32, 3)` truck image produces **1** feature map of shape `(32, 32)`.
-* **16 filters** each learn a different visual pattern (for example, vertical edges, horizontal edges, or color boundaries), producing **16** separate feature maps of shape `(32, 32)`.
-* Stacking those 16 feature maps along the channel axis gives the resulting volume **`(32, 32, 16)`**.
-
-| Layer | Shape Formula Check | Output Shape | Parameter Count (Weights + Bias) |
-| :--- | :--- | :--- | :--- |
-| Input | CIFAR-10 RGB `[Ref 3]` | `(32, 32, 3)` | `0` |
-| `CONV1 + ReLU` | `(32 - 3 + 2)/1 + 1 = 32` | `(32, 32, 16)` | `(3×3×3 + 1) × 16 = 448` |
-| `POOL1` | `(32 - 2)/2 + 1 = 16` | `(16, 16, 16)` | `0` |
-| `CONV2 + ReLU` | `(16 - 3 + 2)/1 + 1 = 16` | `(16, 16, 32)` | `(3×3×16 + 1) × 32 = 4,640` |
-| `POOL2` | `(16 - 2)/2 + 1 = 8` | `(8, 8, 32)` | `0` |
-| `Flatten` | `8 × 8 × 32` | `(2048,)` | `0` |
-| `FC + Softmax` | `2048 → 10` | `(10,)` | `2048 × 10 + 10 = 20,490` |
-
-### Final Output Vector (Example)
-
-![Basic CNN Architecture](https://raw.githubusercontent.com/MariyaJoseChirathalakkel/learning-notes/main/assets/cnn-architecture.jpeg)
-
-* `truck`: **0.84** (predicted class)
-* `automobile`: **0.11**
-* `ship`: **0.02**
-* Remaining 7 classes (`airplane, bird, cat, deer, dog, frog, horse`): **0.03** combined
-
-
-
 
 
 
@@ -138,5 +139,6 @@ In `CONV1`, the output depth (`16`) is a **design choice (hyperparameter)** set 
 * **[Ref 2] D2L, Chapter 6: Convolutional Neural Networks** — `https://d2l.ai/chapter_convolutional-neural-networks/` (cross-correlation, padding, stride, multi-channel math).
 * **[Ref 3] CIFAR-10 Dataset** — `32 × 32` RGB images, 10 classes.
 * **[Beginner Background]** — Terms/mechanics assumed from basic math or training fundamentals when not detailed in `[Ref 1]` or `[Ref 2]`.
+* **[Making notes using gemni]** - https://share.gemini.google/MpApsaHJ6l8n
 
 ---
